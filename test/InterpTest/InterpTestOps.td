@@ -26,4 +26,19 @@ def InterpTest_PropOp : Op<InterpTest_Dialect, "prop", [Pure]> {
   let results = (outs I32:$result);
 }
 
+def InterpTest_FoldOnlyIdentityOp
+    : Op<InterpTest_Dialect, "fold_only_identity",
+         [Pure, AllTypesMatch<["input", "result"]>]> {
+  let summary = "An operation with a folder but no evaluation model";
+  let description = [{
+    Returns `input`, and folds to it. It has no evaluation model, so the engine
+    answers unknown for it, like an op of a dialect that defines folders but no
+    evaluation. It is `Pure`, so a loop holding it stays cacheable.
+  }];
+  let arguments = (ins AnyType:$input);
+  let results = (outs AnyType:$result);
+  let assemblyFormat = "$input attr-dict `:` type($input)";
+  let hasFolder = 1;
+}
+
 #endif

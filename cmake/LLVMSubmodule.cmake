@@ -50,6 +50,24 @@ set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON CACHE BOOL "")
 # OLD is the behavior LLVM expects.
 set(CMAKE_POLICY_DEFAULT_CMP0219 OLD)
 
+# Gives SCF a constant materializer, for the folding proof of concept (MLIR-38).
+# `git apply --reverse --check` succeeds only when the patch is already applied.
+set(SCF_MATERIALIZER_PATCH
+  "${PROJECT_SOURCE_DIR}/patches/llvm-project/scf-constant-materializer.patch")
+execute_process(
+  COMMAND git apply --reverse --check "${SCF_MATERIALIZER_PATCH}"
+  WORKING_DIRECTORY "${LLVM_PROJECT_SOURCE_DIR}"
+  RESULT_VARIABLE patch_missing OUTPUT_QUIET ERROR_QUIET)
+if(patch_missing)
+  execute_process(
+    COMMAND git apply "${SCF_MATERIALIZER_PATCH}"
+    WORKING_DIRECTORY "${LLVM_PROJECT_SOURCE_DIR}"
+    RESULT_VARIABLE patch_failed)
+  if(patch_failed)
+    message(FATAL_ERROR "Could not apply ${SCF_MATERIALIZER_PATCH}")
+  endif()
+endif()
+
 add_subdirectory(
   "${LLVM_PROJECT_SOURCE_DIR}/llvm"
   "${LLVM_PROJECT_BINARY_DIR}/llvm"

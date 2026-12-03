@@ -16,6 +16,7 @@ llvm_config.use_default_substitutions()
 llvm_config.add_tool_substitutions(
     [
         "interpreter",
+        "interp-opt",
         "engine-lifetime-test",
         "eval-cache-test",
         "eval-cache-key-test",

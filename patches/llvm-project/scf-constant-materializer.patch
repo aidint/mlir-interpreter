@@ -1,0 +1,29 @@
+diff --git a/mlir/include/mlir/Dialect/SCF/IR/SCFOps.td b/mlir/include/mlir/Dialect/SCF/IR/SCFOps.td
+index b0a34989b6..fba987b340 100644
+--- a/mlir/include/mlir/Dialect/SCF/IR/SCFOps.td
++++ b/mlir/include/mlir/Dialect/SCF/IR/SCFOps.td
+@@ -45,6 +45,7 @@ def SCF_Dialect : Dialect {
+   // The canonicalization of a multi-block `scf.execute_region` materializes
+   // `cf.br` operations, so the ControlFlow dialect must always be loaded.
+   let dependentDialects = ["arith::ArithDialect", "cf::ControlFlowDialect"];
++  let hasConstantMaterializer = 1;
+ }
+ 
+ // Base class for SCF dialect ops.
+diff --git a/mlir/lib/Dialect/SCF/IR/SCF.cpp b/mlir/lib/Dialect/SCF/IR/SCF.cpp
+index f0e4b5586b..1e6a40ff53 100644
+--- a/mlir/lib/Dialect/SCF/IR/SCF.cpp
++++ b/mlir/lib/Dialect/SCF/IR/SCF.cpp
+@@ -91,6 +91,12 @@ void SCFDialect::initialize() {
+   declarePromisedInterface<ValueBoundsOpInterface, ForOp>();
+ }
+ 
++/// SCF has no constant op, so constants folded from SCF ops are arith ones.
++Operation *SCFDialect::materializeConstant(OpBuilder &builder, Attribute value,
++                                           Type type, Location loc) {
++  return arith::ConstantOp::materialize(builder, value, type, loc);
++}
++
+ /// Default callback for IfOp builders. Inserts a yield without arguments.
+ void mlir::scf::buildTerminatedBody(OpBuilder &builder, Location loc) {
+   scf::YieldOp::create(builder, loc);

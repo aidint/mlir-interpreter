@@ -51,6 +51,21 @@ target_link_libraries(eval-value-test PRIVATE
   MLIRSupport
   LLVMSupport)
 
+# `-canonicalize` with folding through the engine, a proof of concept (MLIR-38).
+add_executable(interp-opt interp-opt.cpp)
+
+target_link_libraries(interp-opt PRIVATE
+  InterpreterArith
+  InterpreterBuiltin
+  InterpreterFold
+  InterpreterSCF
+  InterpTest
+  MLIRArithDialect
+  MLIRFuncDialect
+  MLIROptLib
+  MLIRSCFDialect
+  MLIRTransforms)
+
 # Configures a lit suite for the tests in `source_dir`. Every suite shares
 # `lit.cfg.py`; only its name and roots differ.
 function(configure_lit_suite name source_dir binary_dir)
@@ -75,5 +90,5 @@ configure_lit_suite(interpreter-examples
 add_lit_testsuite(check-interpreter "Running the interpreter tests"
   ${CMAKE_CURRENT_BINARY_DIR}
   ${PROJECT_BINARY_DIR}/examples
-  DEPENDS FileCheck count not interpreter engine-lifetime-test eval-cache-test
-          eval-cache-key-test eval-value-test)
+  DEPENDS FileCheck count not interpreter interp-opt engine-lifetime-test
+          eval-cache-test eval-cache-key-test eval-value-test)

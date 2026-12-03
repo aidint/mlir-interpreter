@@ -17,3 +17,5 @@ void InterpTestDialect::initialize() {
 
 #define GET_OP_CLASSES
 #include "InterpTestOps.cpp.inc"
+
+OpFoldResult FoldOnlyIdentityOp::fold(FoldAdaptor) { return getInput(); }
