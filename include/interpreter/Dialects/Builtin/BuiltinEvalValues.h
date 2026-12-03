@@ -18,7 +18,7 @@ struct IntEvalValueStorage : public EvalValueStorage {
 } // namespace detail
 
 /// This class represents an integer or `index` value of any width. Values
-/// with the same width and bits are equal.
+/// with the same width and bits are equal, and materialize as an `IntegerAttr`.
 class IntEvalValue
     : public EvalValueBase<IntEvalValue, detail::IntEvalValueStorage> {
 public:
@@ -32,6 +32,10 @@ public:
   }
 
   llvm::hash_code hash() const { return llvm::hash_value(getValue()); }
+
+  /// Returns an `IntegerAttr` of `type`, or null unless `type` is an integer
+  /// type of this value's width, or `index` and this value is 64 bits wide.
+  Attribute toAttribute(Type type) const;
 };
 
 void registerBuiltinEvalValues(EvalContext &ctx);

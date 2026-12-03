@@ -1,9 +1,15 @@
 #include "interpreter/EvalValue.h"
 #include "interpreter/Answer.h"
+#include "interpreter/Dialects/Builtin/BuiltinAttrEval.h"
 #include "interpreter/Dialects/Builtin/BuiltinEvalValues.h"
 #include "interpreter/EvalContext.h"
 #include "interpreter/EvalValueStorageAllocator.h"
+#include "interpreter/Interfaces/EvaluableAttrInterface.h"
 
+#include "mlir/IR/Builders.h"
+#include "mlir/IR/BuiltinAttributes.h"
+#include "mlir/IR/BuiltinTypes.h"
+#include "mlir/IR/DialectRegistry.h"
 #include "mlir/IR/MLIRContext.h"
 
 #include "llvm/ADT/APInt.h"
@@ -60,8 +66,14 @@ public:
   llvm::hash_code hash() const { return llvm::hash_code(0); }
 };
 
+DialectRegistry registry() {
+  DialectRegistry result;
+  registerBuiltinAttrEvalExternalModels(result);
+  return result;
+}
+
 struct Fixture {
-  MLIRContext context;
+  MLIRContext context{registry()};
   EvalContext evalContext{&context};
   EvalValueStorageAllocator allocator{evalContext, false};
   EvalValueStorageAllocator cache{evalContext, true};
@@ -135,6 +147,33 @@ void testHashCollisions() {
   CHECK(collidingComparisons == 2);
 }
 
+void testToAttribute() {
+  Fixture f;
+  Builder b(&f.context);
+  // Each attribute converts into a value and back into itself.
+  for (IntegerAttr attr :
+       {b.getIntegerAttr(b.getI1Type(), 1), b.getI32IntegerAttr(-5),
+        b.getI64IntegerAttr(7), b.getIndexAttr(42)}) {
+    EvalValue value =
+        cast<EvaluableAttrInterface>(attr).toEvalValue(f.allocator);
+    CHECK(value.toAttribute(attr.getType()) == attr);
+  }
+  // A 64-bit value fits both `i64` and `index`.
+  EvalValue five = f.integer(64, 5);
+  CHECK(five.toAttribute(b.getI64Type()) == b.getI64IntegerAttr(5));
+  CHECK(five.toAttribute(b.getIndexType()) == b.getIndexAttr(5));
+  // An equal value materializes identically.
+  CHECK(f.cache.retain(five).toAttribute(b.getIndexType()) ==
+        five.toAttribute(b.getIndexType()));
+  // A width mismatch, a non-integer type, or a class that doesn't define
+  // `toAttribute` gives null.
+  CHECK(!f.integer(32, 5).toAttribute(b.getI64Type()));
+  CHECK(!f.integer(32, 5).toAttribute(b.getIndexType()));
+  CHECK(!five.toAttribute(b.getI32Type()));
+  CHECK(!five.toAttribute(b.getF32Type()));
+  CHECK(!OpaqueEvalValue::get(f.allocator, 5).toAttribute(b.getI64Type()));
+}
+
 void testAnswerStates() {
   Fixture f;
   CHECK(Answer::unknown().isUnknown());
@@ -154,6 +193,7 @@ int main() {
   testContentEquality();
   testDifferentClasses();
   testHashCollisions();
+  testToAttribute();
   testAnswerStates();
   if (failures)
     llvm::errs() << failures << " check(s) failed\n";
