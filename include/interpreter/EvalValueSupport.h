@@ -8,11 +8,6 @@
 
 #include <utility>
 
-namespace mlir {
-class Attribute;
-class Type;
-} // namespace mlir
-
 namespace mlir::interpreter {
 
 class AbstractEvalValue;
@@ -50,10 +45,6 @@ public:
   /// dispatch to them.
   using HashFn = llvm::hash_code (*)(EvalValue);
   using IsEqualFn = bool (*)(EvalValue, EvalValue);
-  /// Converts a value into an attribute of a type. Registration binds it to
-  /// the class's `toAttribute`, or to one returning null when the class
-  /// doesn't define it; `EvalValue::toAttribute` dispatches to it.
-  using ToAttributeFn = Attribute (*)(EvalValue, Type);
 
   TypeID getTypeID() const { return typeID; }
 
@@ -71,10 +62,9 @@ public:
 
 private:
   AbstractEvalValue(TypeID typeID, ::mlir::detail::InterfaceMap &&interfaceMap,
-                    CloneFn clone, HashFn hash, IsEqualFn isEqual,
-                    ToAttributeFn toAttribute)
+                    CloneFn clone, HashFn hash, IsEqualFn isEqual)
       : typeID(typeID), interfaceMap(std::move(interfaceMap)), cloneFn(clone),
-        hashFn(hash), isEqualFn(isEqual), toAttributeFn(toAttribute) {}
+        hashFn(hash), isEqualFn(isEqual) {}
 
   detail::EvalValueStorage *
   clone(EvalValueStorageAllocator &allocator,
@@ -87,7 +77,6 @@ private:
   CloneFn cloneFn;
   HashFn hashFn;
   IsEqualFn isEqualFn;
-  ToAttributeFn toAttributeFn;
   friend class EvalValue;
   friend class EvalValueStorageAllocator;
   friend class EvalContext;

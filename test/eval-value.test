@@ -1,3 +1,4 @@
 # Checks value hashing and equality, by identity and by contents, conversion
-# back into attributes, and which answers are unknown.
+# back into attributes through an interface, built in or attached, and which
+# answers are unknown.
 RUN: eval-value-test

@@ -1,5 +1,6 @@
 add_library(InterpreterInterfaces
   EvalValueStorageAllocator.cpp
+  Interfaces/MaterializableEvalValueInterface.cpp
   Interfaces/EvaluableOpInterface.cpp
   Interfaces/EvaluableAttrInterface.cpp)
 

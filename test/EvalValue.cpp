@@ -5,6 +5,7 @@
 #include "interpreter/EvalContext.h"
 #include "interpreter/EvalValueStorageAllocator.h"
 #include "interpreter/Interfaces/EvaluableAttrInterface.h"
+#include "interpreter/Interfaces/MaterializableEvalValueInterface.h"
 
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinAttributes.h"
@@ -39,12 +40,27 @@ struct NumberStorage : public mlir::interpreter::detail::EvalValueStorage {
 };
 
 /// This class represents a test value that defines neither `hash` nor
-/// `isEqual`, so only the same instance matches, whatever its contents.
+/// `isEqual`, so only the same instance matches, whatever its contents. It has
+/// no attribute form unless a test attaches `OpaqueToAttributeModel`.
 class OpaqueEvalValue : public EvalValueBase<OpaqueEvalValue, NumberStorage> {
 public:
   using Base::Base;
 
   MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID(OpaqueEvalValue)
+
+  int64_t getValue() const { return getImpl()->value; }
+};
+
+/// This class represents a model a third party attaches to `OpaqueEvalValue`,
+/// a class it doesn't own, materializing it as an `i64` `IntegerAttr`.
+struct OpaqueToAttributeModel
+    : public MaterializableEvalValueInterface::ExternalModel<
+          OpaqueToAttributeModel, OpaqueEvalValue> {
+  Attribute toAttribute(EvalValue value, Type type) const {
+    if (!type.isInteger(64))
+      return {};
+    return IntegerAttr::get(type, cast<OpaqueEvalValue>(value).getValue());
+  }
 };
 
 unsigned collidingComparisons = 0;
@@ -65,6 +81,15 @@ public:
 
   llvm::hash_code hash() const { return llvm::hash_code(0); }
 };
+
+/// Converts `value` into an attribute as a client would, through
+/// `MaterializableEvalValueInterface`, or returns null when its class doesn't
+/// implement it.
+Attribute materialize(EvalValue value, Type type) {
+  if (auto materializable = dyn_cast<MaterializableEvalValueInterface>(value))
+    return materializable.toAttribute(type);
+  return {};
+}
 
 DialectRegistry registry() {
   DialectRegistry result;
@@ -156,22 +181,34 @@ void testToAttribute() {
         b.getI64IntegerAttr(7), b.getIndexAttr(42)}) {
     EvalValue value =
         cast<EvaluableAttrInterface>(attr).toEvalValue(f.allocator);
-    CHECK(value.toAttribute(attr.getType()) == attr);
+    CHECK(materialize(value, attr.getType()) == attr);
   }
   // A 64-bit value fits both `i64` and `index`.
   EvalValue five = f.integer(64, 5);
-  CHECK(five.toAttribute(b.getI64Type()) == b.getI64IntegerAttr(5));
-  CHECK(five.toAttribute(b.getIndexType()) == b.getIndexAttr(5));
+  CHECK(materialize(five, b.getI64Type()) == b.getI64IntegerAttr(5));
+  CHECK(materialize(five, b.getIndexType()) == b.getIndexAttr(5));
   // An equal value materializes identically.
-  CHECK(f.cache.retain(five).toAttribute(b.getIndexType()) ==
-        five.toAttribute(b.getIndexType()));
-  // A width mismatch, a non-integer type, or a class that doesn't define
-  // `toAttribute` gives null.
-  CHECK(!f.integer(32, 5).toAttribute(b.getI64Type()));
-  CHECK(!f.integer(32, 5).toAttribute(b.getIndexType()));
-  CHECK(!five.toAttribute(b.getI32Type()));
-  CHECK(!five.toAttribute(b.getF32Type()));
-  CHECK(!OpaqueEvalValue::get(f.allocator, 5).toAttribute(b.getI64Type()));
+  CHECK(materialize(f.cache.retain(five), b.getIndexType()) ==
+        materialize(five, b.getIndexType()));
+  // A width mismatch or a non-integer type gives null.
+  CHECK(!materialize(f.integer(32, 5), b.getI64Type()));
+  CHECK(!materialize(f.integer(32, 5), b.getIndexType()));
+  CHECK(!materialize(five, b.getI32Type()));
+  CHECK(!materialize(five, b.getF32Type()));
+  // A class that doesn't implement the interface has no attribute form.
+  CHECK(!isa<MaterializableEvalValueInterface>(
+      OpaqueEvalValue::get(f.allocator, 5)));
+}
+
+void testExternalModel() {
+  Fixture f;
+  Builder b(&f.context);
+  // A model attached after registration applies to values that already exist.
+  EvalValue five = OpaqueEvalValue::get(f.allocator, 5);
+  f.evalContext.attachInterface<OpaqueEvalValue, OpaqueToAttributeModel>();
+  CHECK(isa<MaterializableEvalValueInterface>(five));
+  CHECK(materialize(five, b.getI64Type()) == b.getI64IntegerAttr(5));
+  CHECK(!materialize(five, b.getI32Type()));
 }
 
 void testAnswerStates() {
@@ -194,6 +231,7 @@ int main() {
   testDifferentClasses();
   testHashCollisions();
   testToAttribute();
+  testExternalModel();
   testAnswerStates();
   if (failures)
     llvm::errs() << failures << " check(s) failed\n";

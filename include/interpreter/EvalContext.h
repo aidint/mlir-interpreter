@@ -70,7 +70,6 @@ private:
       EvalValueStorageAllocator &, const detail::EvalValueStorage &);
   using HashFn = AbstractEvalValue::HashFn;
   using IsEqualFn = AbstractEvalValue::IsEqualFn;
-  using ToAttributeFn = AbstractEvalValue::ToAttributeFn;
 
   template <typename T> void registerAbstractEvalValue() {
     TypeID typeID = TypeID::get<T>();
@@ -84,13 +83,12 @@ private:
               static_cast<const StorageT *>(&storage)));
     };
     insertAbstractEvalValue(typeID, T::getInterfaceMap(), clone, T::getHashFn(),
-                            T::getIsEqualFn(), T::getToAttributeFn());
+                            T::getIsEqualFn());
   }
 
   void insertAbstractEvalValue(TypeID typeID,
                                ::mlir::detail::InterfaceMap &&interfaceMap,
-                               CloneFn clone, HashFn hash, IsEqualFn isEqual,
-                               ToAttributeFn toAttribute);
+                               CloneFn clone, HashFn hash, IsEqualFn isEqual);
 
   MLIRContext *mlirContext;
   DenseMap<TypeID, std::unique_ptr<AbstractEvalValue>> abstractEvalValues;
