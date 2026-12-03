@@ -3,6 +3,7 @@
 
 #include "interpreter/EvalContext.h"
 #include "interpreter/EvalValue.h"
+#include "interpreter/Interfaces/MaterializableEvalValueInterface.h"
 
 #include "llvm/ADT/APInt.h"
 
@@ -20,7 +21,8 @@ struct IntEvalValueStorage : public EvalValueStorage {
 /// This class represents an integer or `index` value of any width. Values
 /// with the same width and bits are equal, and materialize as an `IntegerAttr`.
 class IntEvalValue
-    : public EvalValueBase<IntEvalValue, detail::IntEvalValueStorage> {
+    : public EvalValueBase<IntEvalValue, detail::IntEvalValueStorage,
+                           MaterializableEvalValueInterface::Trait> {
 public:
   using Base::Base;
 

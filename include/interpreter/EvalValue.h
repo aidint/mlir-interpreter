@@ -5,8 +5,6 @@
 #include "interpreter/EvalValueStorageAllocator.h"
 #include "interpreter/EvalValueSupport.h"
 
-#include "mlir/IR/Attributes.h"
-#include "mlir/IR/Types.h"
 #include "mlir/Support/InterfaceSupport.h"
 #include "mlir/Support/TypeID.h"
 
@@ -61,14 +59,6 @@ public:
     if (getTypeID() != other.getTypeID())
       return false;
     return getAbstractEvalValue().isEqualFn(*this, other);
-  }
-
-  /// Returns the attribute this value denotes as `type`, or null when it has no
-  /// attribute form or `type` doesn't fit it, e.g. a width mismatch. Values
-  /// `isEqual` matches materialize identically.
-  Attribute toAttribute(Type type) const {
-    assert(*this && "cannot materialize a null value");
-    return getAbstractEvalValue().toAttributeFn(*this, type);
   }
 
   bool isCached() const { return impl.getInt(); }
@@ -126,19 +116,6 @@ public:
       return [](EvalValue lhs, EvalValue rhs) {
         return lhs.getImpl() == rhs.getImpl();
       };
-  }
-
-  /// Returns the function `EvalValue::toAttribute` dispatches to:
-  /// `ConcreteT::toAttribute`, or one returning null when the class keeps the
-  /// default.
-  static AbstractEvalValue::ToAttributeFn getToAttributeFn() {
-    if constexpr (!std::is_same_v<decltype(&ConcreteT::toAttribute),
-                                  decltype(&EvalValue::toAttribute)>)
-      return [](EvalValue value, Type type) {
-        return cast<ConcreteT>(value).toAttribute(type);
-      };
-    else
-      return [](EvalValue, Type) { return Attribute(); };
   }
 
   template <typename... Args>
